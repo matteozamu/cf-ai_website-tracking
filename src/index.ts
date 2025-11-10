@@ -38,6 +38,11 @@ export default {
 			return handleAgentCommand(request, env)
 		}
 
+		// Poll for alerts endpoint
+		if (url.pathname === '/alerts' && request.method === 'GET') {
+			return handleGetAlerts(request, env)
+		}
+
 		// Health check
 		if (url.pathname === '/health') {
 			return new Response(JSON.stringify({ status: 'ok', timestamp: new Date().toISOString() }), {
@@ -358,6 +363,66 @@ async function getMonitoringStatus(url: string, env: Env): Promise<Response> {
 				success: false,
 				error: 'Failed to get status',
 				details: (error as Error).message
+			}),
+			{
+				status: 500,
+				headers: {
+					'Content-Type': 'application/json',
+					'Access-Control-Allow-Origin': '*'
+				}
+			}
+		)
+	}
+}
+
+/**
+ * Get alerts from all monitored websites
+ */
+async function handleGetAlerts(request: Request, env: Env): Promise<Response> {
+	try {
+		const url = new URL(request.url)
+		const websites = url.searchParams.get('websites')?.split(',') || []
+
+		if (websites.length === 0) {
+			return new Response(JSON.stringify({ alerts: [] }), {
+				headers: {
+					'Content-Type': 'application/json',
+					'Access-Control-Allow-Origin': '*'
+				}
+			})
+		}
+
+		// Fetch alerts from each DO
+		const allAlerts: any[] = []
+
+		for (const website of websites) {
+			try {
+				const hostname = new URL(website.startsWith('http') ? website : `https://${website}`).hostname
+				const doId = env.WEBSITE_MONITOR.idFromName(hostname)
+				const stub = env.WEBSITE_MONITOR.get(doId)
+
+				const response = await stub.fetch('http://do/alerts')
+				const data = (await response.json()) as any
+
+				if (data.alerts && data.alerts.length > 0) {
+					allAlerts.push(...data.alerts)
+				}
+			} catch (error) {
+				console.error(`Error fetching alerts for ${website}:`, error)
+			}
+		}
+
+		return new Response(JSON.stringify({ alerts: allAlerts }), {
+			headers: {
+				'Content-Type': 'application/json',
+				'Access-Control-Allow-Origin': '*'
+			}
+		})
+	} catch (error) {
+		return new Response(
+			JSON.stringify({
+				alerts: [],
+				error: (error as Error).message
 			}),
 			{
 				status: 500,

@@ -39,6 +39,20 @@ export class WebsiteMonitor {
 	}
 
 	/**
+	 * Get pending alerts
+	 */
+	private async handleGetAlerts(): Promise<Response> {
+		const alerts = (await this.state.storage.get<any[]>('pendingAlerts')) || []
+
+		// Clear alerts after retrieving
+		await this.state.storage.put('pendingAlerts', [])
+
+		return new Response(JSON.stringify({ alerts }), {
+			headers: { 'Content-Type': 'application/json' }
+		})
+	}
+
+	/**
 	 * Start monitoring a website
 	 */
 	private async handleStartMonitoring(request: Request): Promise<Response> {
@@ -138,19 +152,6 @@ export class WebsiteMonitor {
 				headers: { 'Content-Type': 'application/json' }
 			}
 		)
-	}
-
-	/**
-	 * Get recent alerts (for local dev polling)
-	 */
-	private async handleGetAlerts(): Promise<Response> {
-		const alerts = (await this.state.storage.get<any[]>('recentAlerts')) || []
-		// Clear alerts after fetching
-		await this.state.storage.put('recentAlerts', [])
-
-		return new Response(JSON.stringify({ alerts }), {
-			headers: { 'Content-Type': 'application/json' }
-		})
 	}
 
 	/**
@@ -325,39 +326,27 @@ Provide a brief, one-sentence summary of the key changes:`
 	}
 
 	/**
-	 * Send alert to user via Realtime
+	 * Send alert - Store for polling-based retrieval
 	 */
 	private async sendAlert(alert: any): Promise<void> {
 		try {
-			// Store alert locally for polling (local dev workaround)
-			const alerts = (await this.state.storage.get<any[]>('recentAlerts')) || []
-			alerts.push({ ...alert, timestamp: new Date().toISOString() })
-			// Keep only last 10 alerts
-			if (alerts.length > 10) alerts.shift()
-			await this.state.storage.put('recentAlerts', alerts)
+			// Store alerts in an array for the session to poll
+			const alerts = (await this.state.storage.get<any[]>('pendingAlerts')) || []
+			alerts.push({
+				...alert,
+				id: Date.now(),
+				timestamp: new Date().toISOString()
+			})
 
-			console.log('Alert stored:', alert.type, alert.message)
-
-			// Try to send via Realtime (production only)
-			const realtimeSessionId = await this.state.storage.get<string>('realtimeSessionId')
-
-			if (!realtimeSessionId) {
-				console.warn('No Realtime session ID found')
-				return
+			// Keep only last 50 alerts
+			if (alerts.length > 50) {
+				alerts.splice(0, alerts.length - 50)
 			}
 
-			if (this.env.REALTIME) {
-				await this.env.REALTIME.send(
-					realtimeSessionId,
-					JSON.stringify({
-						type: 'alert',
-						data: alert
-					})
-				)
-				console.log('Alert sent via Realtime:', alert.type)
-			}
+			await this.state.storage.put('pendingAlerts', alerts)
+			console.log('Alert stored:', alert.type)
 		} catch (error) {
-			console.error('Error sending alert:', error)
+			console.error('Error storing alert:', error)
 		}
 	}
 }

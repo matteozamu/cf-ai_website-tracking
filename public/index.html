@@ -252,16 +252,19 @@
     // Configuration
     const WORKER_URL = window.location.hostname === 'localhost'
       ? 'http://localhost:8787'
-      : 'https://your-worker.your-subdomain.workers.dev' // Update with your deployed worker URL
+      : 'https://autonomous-website-monitor.matteoz2001.workers.dev'
 
     // State
     let sessionId = generateSessionId()
     let ws = null
     let isConnected = false
+    let monitoredWebsites = []
+    let alertPollInterval = null
 
     // Initialize
     document.getElementById('welcomeTime').textContent = formatTime(new Date())
     connectToRealtime()
+    startAlertPolling()
 
     // Allow Enter key to send message
     document.getElementById('messageInput').addEventListener('keypress', (e) => {
@@ -328,6 +331,14 @@
 
         if (result.success) {
           addMessage(result.message, 'success')
+
+          // Track website if monitoring started
+          if (message.toLowerCase().startsWith('monitor ')) {
+            const url = message.split(' ')[1]
+            if (url) {
+              addMonitoredWebsite(url)
+            }
+          }
         } else {
           addMessage(result.error || 'Command failed', 'error')
         }
@@ -438,16 +449,39 @@
       Notification.requestPermission()
     }
 
-    // Simulate receiving an alert (for demo purposes)
-    // In production, this would come through Realtime WebSocket
-    setTimeout(() => {
-      // Example of how alerts would be received
-      // handleIncomingAlert({
-      //   type: 'content_change',
-      //   message: 'Content changed on example.com: Homepage updated with new banner',
-      //   timestamp: new Date().toISOString()
-      // });
-    }, 10000);
+    /**
+     * Start polling for alerts (simulates WebSocket)
+     */
+    function startAlertPolling() {
+      // Poll every 5 seconds for new alerts
+      alertPollInterval = setInterval(async () => {
+        if (monitoredWebsites.length === 0 || !isConnected) return
+
+        try {
+          const websitesParam = monitoredWebsites.join(',')
+          const response = await fetch(`${WORKER_URL}/alerts?websites=${encodeURIComponent(websitesParam)}`)
+          const data = await response.json()
+
+          if (data.alerts && data.alerts.length > 0) {
+            data.alerts.forEach(alert => {
+              handleIncomingAlert(alert)
+            })
+          }
+        } catch (error) {
+          console.error('Error polling for alerts:', error)
+        }
+      }, 5000)
+    }
+
+    /**
+     * Track monitored websites
+     */
+    function addMonitoredWebsite(url) {
+      if (!monitoredWebsites.includes(url)) {
+        monitoredWebsites.push(url)
+        console.log('Tracking alerts for:', url)
+      }
+    }
   </script>
 </body>
 

@@ -177,11 +177,7 @@ npm run deploy:pages
 ```
 
 **Update the frontend:**
-After deploying the Worker, update the `WORKER_URL` in `public/index.html` line 199 with your deployed Worker URL:
-
-```javascript
-const WORKER_URL = 'https://autonomous-website-monitor.your-subdomain.workers.dev'
-```
+After deploying the Worker, update the `WORKER_URL` in `public/index.html` with your deployed Worker URL
 
 ## 📝 Usage Examples
 
@@ -344,15 +340,6 @@ To change, update in `src/durable-objects/WebsiteMonitor.ts`:
 await this.env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { ... })
 ```
 
-## 📊 Technical Requirements Met
-
-✅ **LLM**: Llama 3.3 on Workers AI  
-✅ **Workflow**: Cloudflare Agents SDK orchestrating Workers  
-✅ **User Input**: Pages + Realtime WebSocket chat interface  
-✅ **Memory/State**: Durable Objects with persistent storage  
-✅ **Autonomous Operation**: Scheduled alarms for periodic checks  
-✅ **Proactive Alerts**: Push notifications via Realtime
-
 ## 🎯 Key Features
 
 - **Autonomous**: No user intervention needed after setup
@@ -381,17 +368,3 @@ The current implementation uses HTTP polling for simplicity. For production, int
 
 **Alarm Not Firing:**
 Ensure your Worker has Durable Objects enabled and properly configured in `wrangler.toml`.
-
-## 📄 License
-
-MIT
-
-## 🙏 Acknowledgments
-
-Built for Cloudflare fast-track review, demonstrating integration of:
-
-- Workers AI (Llama 3.3)
-- Agents SDK
-- Durable Objects
-- Pages
-- Realtime (conceptual)
